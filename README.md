@@ -1,9 +1,14 @@
-# helloworld
+# Dep
 
-AstrBot 插件模板
+numexpr
 
-A template plugin for AstrBot plugin feature
+# redesigned-waffle
 
-# 支持
+AstrBot 插件~模板~
 
-[帮助文档](https://astrbot.app)
+A ~template~ plugin for AstrBot plugin feature
+
+# fun fact
+
+名字是github随机的
+

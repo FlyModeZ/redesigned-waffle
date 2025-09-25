@@ -1,24 +1,55 @@
-from astrbot.api.event import filter, AstrMessageEvent, MessageEventResult
+from astrbot.api.event import filter, AstrMessageEvent
 from astrbot.api.star import Context, Star, register
 from astrbot.api import logger
+import numexpr
+import math
 
-@register("helloworld", "YourName", "一个简单的 Hello World 插件", "1.0.0")
+@register("redesigned-waffle", "FlyModeZ", "cool calculate llm tool", "1.1")
 class MyPlugin(Star):
     def __init__(self, context: Context):
         super().__init__(context)
+        self._constants = {"pi": math.pi, "e": math.e, "phi": math.sqrt(5) / 2 + 0.5, "inf": math.inf, "nan": math.nan}
 
-    async def initialize(self):
-        """可选择实现异步的插件初始化方法，当实例化该插件类之后会自动调用该方法。"""
-    
-    # 注册指令的装饰器。指令名为 helloworld。注册成功后，发送 `/helloworld` 就会触发这个指令，并回复 `你好, {user_name}!`
-    @filter.command("helloworld")
-    async def helloworld(self, event: AstrMessageEvent):
-        """这是一个 hello world 指令""" # 这是 handler 的描述，将会被解析方便用户了解插件内容。建议填写。
-        user_name = event.get_sender_name()
-        message_str = event.message_str # 用户发的纯文本消息字符串
-        message_chain = event.get_messages() # 用户所发的消息的消息链 # from astrbot.api.message_components import *
-        logger.info(message_chain)
-        yield event.plain_result(f"Hello, {user_name}, 你发了 {message_str}!") # 发送一条纯文本消息
+    @filter.llm_tool(name="calculate")
+    async def calculate(self, event: AstrMessageEvent, expression):
+        """
+        A math calculation tool for evaluating numerical expressions.
 
-    async def terminate(self):
-        """可选择实现异步的插件销毁方法，当插件被卸载/停用时会调用。"""
+        ## When to Use:
+        Use this tool **only** for mathematical calculations that are:
+        1.  **Complex** or require **high precision** (e.g., adding some large numbers together).
+        2.  Involve **advanced functions**.
+
+        ## Constraints & Supported Features:
+        1.  **DO NOT USE** for simple arithmetic (e.g., `3+5`, `10*2`). Perform simple math directly.
+        2.  Input **MUST** be a single, valid numerical expression string. **DO NOT** include any text, units, or explanations.
+        3.  **Supported Constants (Case-Sensitive):** `pi`, `e`, `phi`(Golden Ratio), `inf`, `nan`.
+        4.  **Supported Functions:** `sin`, `cos`, `tan`, `log`, `log10`, `exp`, `sqrt`, `abs`, `ceil`, `floor`. (Use `**` for power/exponentiation).
+
+        ## Output Description & LLM Handling:
+        -   The tool returns the result as a **high-precision** float or integer string.
+        -   **LLM Action for Output:**
+            -   For typical, casual requests, the LLM **SHOULD** round the result to **2 to 3 decimal places** before presenting it to the user.
+            -   Use the **full high-precision** result when the request involves scientific, financial, or engineering contexts, or if the user explicitly requested precision.
+        -   If calculation fails, the tool returns a clear error message string . The LLM **can** relay the error to the user in a friendly, non-technical manner.
+
+        ## Examples:
+        input: `sqrt(9) + 1/9`
+        output: `3.111111111111111`
+
+        input: `inf + pi`
+        output: `inf`
+
+        input: `5 / (10 - 10)`
+        output: `ZeroDivisionError('division by zero')`
+
+        Args:
+            expression(string): The numerical expression string to be calculated.
+        """ # 是不是有点长???
+
+        try:
+            result = numexpr.evaluate(expression.strip(), self._constants).item()
+        except Exception as e:
+            result = e.__repr__()
+
+        return f'{result}'
