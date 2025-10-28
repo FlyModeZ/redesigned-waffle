@@ -2,10 +2,11 @@ from astrbot.api.event import filter, AstrMessageEvent
 from astrbot.api.star import Context, Star, register
 from astrbot.api import logger
 import numexpr
+import random
 import math
 
-@register("redesigned-waffle", "FlyModeZ", "cool calculate llm tool", "1.1")
-class MyPlugin(Star):
+@register("redesigned-waffle", "FlyModeZ", "cool waffle", "1.2")
+class MyPlugin(Star):    
     def __init__(self, context: Context):
         super().__init__(context)
         self._constants = {"pi": math.pi, "e": math.e, "phi": math.sqrt(5) / 2 + 0.5, "inf": math.inf, "nan": math.nan}
@@ -40,16 +41,46 @@ class MyPlugin(Star):
         input: `inf + pi`
         output: `inf`
 
-        input: `5 / (10 - 10)`
-        output: `ZeroDivisionError('division by zero')`
-
         Args:
             expression(string): The numerical expression string to be calculated.
-        """ # 是不是有点长???
-
-        try:
-            result = numexpr.evaluate(expression.strip(), self._constants).item()
-        except Exception as e:
-            result = e.__repr__()
+        """
+        
+        result = numexpr.evaluate(expression.strip(), self._constants).item()
 
         return f'{result}'
+
+    @filter.llm_tool(name="random") # idk man
+    async def random_(self, event: AstrMessageEvent, min_=0.0, max_=1.0):
+        """
+        A tool to generate random numbers within a specified range.
+
+        Args:
+            min_(number): The minimum boundary. Defaults to 0.0 .
+            max_(number): The maximum boundary. Defaults to 1.0 .
+        """
+
+        assert min_ <= max_, "min shouldn't go past max"
+
+        fun = random.randint if isinstance(min_, int) else random.uniform
+
+        return f'{fun(min_, max_)}'
+
+    @filter.llm_tool(name="unicode")
+    async def unicode(self, event: AstrMessageEvent, input_str):
+        """
+        A tool for converting a string of characters into their concatenated Python Unicode escape sequences (\\uXXXX or \\UXXXXXXXX).
+
+        Args:
+            input_str(string): The string of characters to convert.
+        """
+
+        return "".join(map(MyPlugin.back_slash_u, input_str))
+
+    @staticmethod
+    def back_slash_u(char):
+        char = ord(char)
+        if char <= 0xFFFF:
+            return fr"\u{f'{char:X}'.zfill(4)}"
+        else:
+            return fr"\U{f'{char:X}'.zfill(8)}"
+
